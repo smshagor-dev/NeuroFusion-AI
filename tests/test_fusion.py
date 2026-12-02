@@ -91,6 +91,16 @@ class FusionTests(unittest.TestCase):
                 self.assertEqual(w0,0)
                 self.assertEqual(w1,1)
 
+    def test_entire_outer_fold_missing_modality(self):
+        X,y,g,f = fixture()
+        X[f==0,:128] = np.nan
+        train,test = np.flatnonzero(f!=0),np.flatnonzero(f==0)
+        p,q,rel,prior = fit_fold(X,y[:,0],g,train,test,inner_folds=2)
+        _,w,a = fuse(p,q,rel,prior)
+        np.testing.assert_array_equal(w[:,0],0)
+        np.testing.assert_array_equal(w[:,1],1)
+        self.assertTrue(a.all())
+
     def test_group_leakage_rejected(self):
         X,y,g,f = fixture()
         f[0] = 2

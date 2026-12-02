@@ -93,7 +93,8 @@ def experts(X, y, train, test, seed):
             model = make_model("lr", 1.0, seed)
             model.fit(X[usable, view], y[usable])
             valid = q[test, m] > 0
-            result[valid, m] = model.predict_proba(X[test[valid], view])[:, 1]
+            if valid.any():
+                result[valid, m] = model.predict_proba(X[test[valid], view])[:, 1]
         else:
             q[test, m] = 0
     return result, q[test]
