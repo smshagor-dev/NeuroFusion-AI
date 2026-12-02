@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "datasets": [
+    {
+      "id": "deap",
+      "role": "primary_candidate",
+      "source": "https://www.eecs.qmul.ac.uk/mmv/datasets/deap/",
+      "doi": "10.1109/T-AFFC.2011.15",
+      "modalities": [
+        "EEG",
+        "peripheral physiology"
+      ],
+      "labels": [
+        "self-reported valence",
+        "self-reported arousal"
+      ],
+      "access_status": "authorization_not_confirmed",
+      "raw_data_present": false
+    },
+    {
+      "id": "emognition",
+      "role": "external_validation_candidate",
+      "source": "https://doi.org/10.1038/s41597-022-01262-0",
+      "modalities": [
+        "EEG",
+        "BVP",
+        "EDA",
+        "wearable physiology",
+        "video"
+      ],
+      "labels": [
+        "self-reports"
+      ],
+      "access_status": "license_and_release_not_verified",
+      "raw_data_present": false
+    },
+    {
+      "id": "cerebra",
+      "role": "anatomical_visualization_only",
+      "source": "https://nist.mni.mcgill.ca/cerebra/",
+      "modalities": [
+        "MRI template",
+        "anatomical atlas"
+      ],
+      "labels": [
+        "anatomical regions"
+      ],
+      "access_status": "license_and_release_not_verified",
+      "raw_data_present": false
+    }
+  ]
+}

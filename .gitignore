@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+data/
+artifacts/
+*.dat
+*.edf
+*.bdf
+*.nii
+*.nii.gz
+*.pkl
+*.pt
+.env
