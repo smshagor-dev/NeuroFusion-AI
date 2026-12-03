@@ -80,13 +80,15 @@ def fuse(p, q, reliability, prior, method="ramf"):
     return np.where(available, (weights*p).sum(axis=1), prior), weights, available
 
 
-def experts(X, y, train, test, seed):
+def experts(X, y, train, test, seed, explain=False):
     """Fixed-C logistic experts shared across all four fusion variants."""
     if len(np.unique(y[train])) != 2:
         raise ValueError("expert training requires both classes")
     q = quality(X)
     prior = float(y[train].mean())
     result = np.full((len(test), 2), prior)
+    contributions = np.full((len(test), 152), np.nan) if explain else None
+    intercepts = np.full((len(test), 2), np.nan) if explain else None
     for m, view in enumerate(VIEWS):
         usable = train[q[train, m] > 0]
         if len(usable) and len(np.unique(y[usable])) == 2:
@@ -95,12 +97,19 @@ def experts(X, y, train, test, seed):
             valid = q[test, m] > 0
             if valid.any():
                 result[valid, m] = model.predict_proba(X[test[valid], view])[:, 1]
+                if explain:
+                    transformed = model[:-1].transform(X[test[valid], view])
+                    classifier = model.steps[-1][1]
+                    contributions[valid, view] = transformed * classifier.coef_[0]
+                    intercepts[valid, m] = classifier.intercept_[0]
         else:
             q[test, m] = 0
+    if explain:
+        return result, q[test], contributions, intercepts
     return result, q[test]
 
 
-def fit_fold(X, y, groups, train, test, seed=42, inner_folds=4):
+def fit_fold(X, y, groups, train, test, seed=42, inner_folds=4, explain=False):
     if set(groups[train]) & set(groups[test]):
         raise ValueError("outer participant leakage")
     if inner_folds < 2 or len(set(groups[train])) < inner_folds:
@@ -111,8 +120,10 @@ def fit_fold(X, y, groups, train, test, seed=42, inner_folds=4):
     for a, b in inner.split(X[train], y[train], groups[train]):
         oof[b], oof_q[b] = experts(X, y, train[a], train[b], seed)
     reliability = learn_reliability(oof, oof_q, y[train])
-    p, q = experts(X, y, train, test, seed)
-    return p, q, reliability, float(y[train].mean())
+    result = experts(X, y, train, test, seed, explain=explain)
+    p, q = result[:2]
+    output = (p, q, reliability, float(y[train].mean()))
+    return output + result[2:] if explain else output
 
 
 def evaluate(X, targets, groups, folds, seed=42, inner_folds=4):
