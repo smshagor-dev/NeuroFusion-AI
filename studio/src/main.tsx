@@ -1,6 +1,9 @@
 import React,{useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Brain} from "./Brain";
+import {SensorPanel} from "./SensorPanel";
+import {HandControl} from "./HandControl";
+import type {Motion} from "./gesture";
 import {Slices} from "./Slices";
 import {demoVolume,parseVolume,readPredictions,type Volume,type Prediction,type Vec3} from "./data";
 import "./style.css";
@@ -14,6 +17,7 @@ function App(){
  const [position,setPosition]=useState<Vec3>(()=>mid(volume));
  const [predictions,setPredictions]=useState<Prediction[]>([]),[row,setRow]=useState(0);
  const [error,setError]=useState("");
+ const [motion,setMotion]=useState<Motion|null>(null);
  const p=predictions[row]??demo;
  function reset(v:Volume){setVolume(v);setPosition(mid(v));setSelected(0);}
  async function read(file:File|undefined,kind:"volume"|"prediction"){
@@ -30,7 +34,7 @@ function App(){
  {error&&<p role="alert" className="error">{error}</p>}
  <div className="layout"><section className="panel anatomy"><header><div><div className="eyebrow">01 / ANATOMY</div><h2>3D atlas explorer</h2></div><span className="tag">{volume.evidence==="synthetic"?"SYNTHETIC PHANTOM":"IMPORTED · NOT INDEPENDENTLY VERIFIED"}</span></header>
  <p className="source">{volume.source}</p><div className="actions"><label className="file">Import atlas JSON<input type="file" accept=".json,application/json" onChange={e=>{void read(e.target.files?.[0],"volume");e.target.value="";}}/></label><button onClick={()=>reset(demoVolume())}>Reset phantom</button></div>
- <Brain volume={volume} selected={selected}/>
+ <Brain volume={volume} selected={selected} motion={motion}/><HandControl onMotion={setMotion}/>
  <label className="field">Region selection<select value={selected} onChange={e=>setSelected(Number(e.target.value))}><option value={0}>All outer surfaces</option>{volume.regions.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
  <div className="legend">{volume.regions.map(r=><button key={r.id} aria-pressed={selected===r.id} onClick={()=>setSelected(selected===r.id?0:r.id)}><i style={{background:r.color}}/>{r.name}</button>)}</div>
  </section><section className="panel prediction"><header><div><div className="eyebrow">02 / MODEL OUTPUT</div><h2>RAMF evidence</h2></div><span className="tag">{predictions.length?"IMPORTED · LOCAL":"ILLUSTRATIVE DEMO"}</span></header>
@@ -43,7 +47,7 @@ function App(){
  <div className="stat"><span>EEG raw probability delta</span><b>{p.eegDelta.toFixed(3)}</b></div><div className="stat"><span>Peripheral raw probability delta</span><b>{p.peripheralDelta.toFixed(3)}</b></div>
  <p className="source">Raw deltas do not explain nonlinear calibrated output. Imported rows are not independently authenticated; no participant identifiers are displayed or sent to a server.</p></section>
  <section className="panel slice-panel"><header><div><div className="eyebrow">03 / STRUCTURAL VOLUME</div><h2>{volume.evidence==="synthetic"?"Phantom slices":"Imported MRI slices"}</h2></div><span className="tag">RAS+ AXES</span></header>
- <p>Click a labeled voxel to select a region. Colors identify anatomical labels only.</p><Slices volume={volume} selected={selected} position={position} setPosition={setPosition} onSelect={setSelected}/></section></div>
- <footer>Local-only viewer · No data upload · Research prototype · <a href="https://doi.org/10.1038/s41597-020-0557-9" target="_blank" rel="noreferrer">CerebrA reference</a></footer></main>
+ <p>Click a labeled voxel to select a region. Colors identify anatomical labels only.</p><Slices volume={volume} selected={selected} position={position} setPosition={setPosition} onSelect={setSelected}/></section><SensorPanel/></div>
+ <footer>Local-only viewer · No remote data upload · Research prototype · <a href="https://doi.org/10.1038/s41597-020-0557-9" target="_blank" rel="noreferrer">CerebrA reference</a></footer></main>
 }
 createRoot(document.getElementById("root")!).render(<React.StrictMode><App/></React.StrictMode>);

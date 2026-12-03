@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import json
 import math
+import time
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,8 @@ MAX_FRAME=16384
 SOURCES={"replay","external_unverified"}
 app=FastAPI(title="NeuroFusion local research gateway")
 app.state.bundle=None
+# Latest external samples only, bounded by event type; no history.
+app.state.latest={}
 
 
 def number(v,lo,hi):
@@ -85,10 +88,17 @@ async def ws(socket:WebSocket):
                     await socket.close(code=1009)
                     return
                 frame=json.loads(raw)
+                if isinstance(frame,dict) and frame.get("kind")=="snapshot":
+                    now=time.monotonic()
+                    fresh={k:v for k,(stamp,v) in app.state.latest.items() if now-stamp<=2.0}
+                    await socket.send_json({"kind":"snapshot","events":fresh})
+                    continue
                 result=handle(frame,app.state.bundle)
                 if result["seq"]<=last:
                     raise ValueError("sequence not increasing")
                 last=result["seq"]
+                if result["source"]=="external_unverified":
+                    app.state.latest[result["kind"]]=(time.monotonic(),result)
                 await socket.send_json(result)
             except (ValueError,TypeError,KeyError,OverflowError):
                 await socket.send_json({"kind":"error","message":"Rejected invalid sensor frame"})

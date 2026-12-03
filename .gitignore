@@ -15,3 +15,5 @@ artifacts/
 node_modules/
 dist/
 coverage/
+
+studio/public/models/
