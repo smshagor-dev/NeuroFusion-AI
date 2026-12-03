@@ -58,6 +58,22 @@ class RuntimeTests(unittest.TestCase):
                 ws.send_json(message)
                 self.assertEqual(ws.receive_json()["kind"],"error")
 
+    def test_snapshot_external_only(self):
+        app.state.latest.clear()
+        try:
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws",headers={"origin":"http://localhost:5173"}) as ws:
+                    ws.send_json({"kind":"eeg","seq":0,"source":"external_unverified","samples":[1,2]})
+                    ws.receive_json()
+                    ws.send_json({"kind":"snapshot"})
+                    self.assertEqual(ws.receive_json()["events"]["eeg"]["samples"],[1,2])
+                    ws.send_json({"kind":"gaze","seq":1,"source":"replay","x_px":10,"y_px":20})
+                    ws.receive_json()
+                    ws.send_json({"kind":"snapshot"})
+                    self.assertNotIn("gaze",ws.receive_json()["events"])
+        finally:
+            app.state.latest.clear()
+
     def test_trial_no_model(self):
         r=handle({"kind":"trial_features","seq":0,"source":"replay","contract":"deap_63s_128hz_v1","features":[0]*152})
         self.assertEqual(r["status"],"model_unavailable")

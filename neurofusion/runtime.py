@@ -86,9 +86,10 @@ def predict(bundle, X):
     if c["status"]=="fitted":
         prob[a]=expit(c["slope"]*logit(np.clip(raw[a],EPS,1-EPS))+c["intercept"])
     accepted=select(prob,a,bundle["threshold"])
+    uncertainty=entropy(prob)
     return [{"task":bundle["task"],"probability":float(prob[i]) if a[i] else None,
              "available":bool(a[i]),"accepted":bool(accepted[i]),
-             "entropy":float(entropy(prob)[i]) if a[i] else None,
+             "entropy":float(uncertainty[i]) if a[i] else None,
              "weights":w[i].tolist(),"quality":q[i].tolist(),
              "evidence":bundle["evidence"]} for i in range(len(X))]
 
