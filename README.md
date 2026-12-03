@@ -26,3 +26,6 @@ Input CSV columns: dataset, participant_id, trial_id (one row per trial; IDs mus
 7. Statistical analysis and reproducibility package.
 
 All proposed hypotheses are untested; no performance or novelty claim is established.
+
+## Interactive Brain Studio
+[Local setup, authorized atlas conversion and prediction import](docs/brain-studio.md). The default phantom is synthetic; actual CerebrA assets are not bundled. Run `cd studio && npm install && npm run dev` for local exploration.
