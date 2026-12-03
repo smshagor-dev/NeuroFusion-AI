@@ -12,3 +12,6 @@ artifacts/
 *.pkl
 *.pt
 .env
+node_modules/
+dist/
+coverage/
