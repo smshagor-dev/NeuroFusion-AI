@@ -29,3 +29,6 @@ All proposed hypotheses are untested; no performance or novelty claim is establi
 
 ## Interactive Brain Studio
 [Local setup, authorized atlas conversion and prediction import](docs/brain-studio.md). The default phantom is synthetic; actual CerebrA assets are not bundled. Run `cd studio && npm install && npm run dev` for local exploration.
+
+## Full statistical experiment
+[Prospective analysis plan and local runner](docs/statistical-analysis.md). The full empirical experiment remains pending authorized DEAP access; CI synthetic fixtures are not empirical evidence.
