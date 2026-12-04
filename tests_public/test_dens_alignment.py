@@ -20,7 +20,14 @@ class AlignmentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"corroborate"):
             trial_alignment(e,b,h,250,12000)
     def test_channel_layout(self):
-        loc=[{"labels":"E"+str(i)} for i in range(128)]+[{"labels":"ECG"},{"labels":"EMG1"},{"labels":"EMG2"}]
+        loc=[{"labels":"E"+str(i)} for i in range(1,129)]+[{"labels":"ECG"},{"labels":"EMG1"},{"labels":"EMG2"}]
         e,p,n=channel_layout({"chanlocs":loc})
         self.assertEqual(len(e),128)
         self.assertEqual(p,[128,129,130])
+
+    def test_explicit_extra_e129(self):
+        loc=[{"labels":"E"+str(i),"type":"EEG"} for i in range(1,130)]+[{"labels":"ECG"},{"labels":"EMG"},{"labels":"EMG_2"}]
+        e,p,n=channel_layout({"chanlocs":loc})
+        self.assertEqual(len(e),128)
+        self.assertEqual(p,[129,130,131])
+        self.assertNotIn("E129",n)

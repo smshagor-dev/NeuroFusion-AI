@@ -79,8 +79,8 @@ def trial_alignment(events,beh,header_events,fs,n_samples):
 def channel_layout(header):
     locs=items(header["chanlocs"])
     names=[str(c.get("labels","")).strip() for c in locs]
-    if len(names)!=131 or len(set(names))!=131 or any(not n for n in names):
-        raise ValueError("expected 131 distinct named channels")
+    if len(names) not in (131,132) or len(set(names))!=len(names) or any(not n for n in names):
+        raise ValueError("expected 131 or 132 distinct named channels")
     # Explicit labels or channel type; no positional guess of physiological channels.
     ecg=[];emg=[]
     for i,c in enumerate(locs):
@@ -89,8 +89,15 @@ def channel_layout(header):
         elif "EMG" in label:emg.append(i)
     if len(ecg)!=1 or len(emg)!=2:
         raise ValueError("cannot independently identify one ECG and two EMG channels")
-    eeg=[i for i in range(len(names)) if i not in ecg+emg]
-    # Require consistent channel order across recordings to keep feature identity.
+    # Select explicitly named 128 common scalp channels. Some files contain
+    # E129 as an additional EEG channel; do not assume its physiological role.
+    required=[f"E{i}" for i in range(1,129)]
+    eeg=[names.index(n) for n in required]
+    if any(str(locs[i].get("type","")).upper() not in ("EEG","") for i in eeg):
+        raise ValueError("scalp channel type mismatch")
+    extra=set(range(len(names)))-set(eeg+ecg+emg)
+    if extra and (len(extra)!=1 or names[next(iter(extra))]!="E129"):
+        raise ValueError("unrecognized additional channel")
     return eeg,ecg+emg,[names[i] for i in eeg+ecg+emg]
 
 
@@ -135,20 +142,20 @@ def collect(directory,subjects=SUBJECTS):
                       "channel_layout":[{"label":str(c.get("labels","")),"type":str(c.get("type",""))} for c in items(header["chanlocs"])],
                       "event_types":sorted({str(e.get("type","")) for e in items(header["event"])})[:20]}
             print(json.dumps({"source_geometry":geometry}),flush=True)
-            if fs!=250 or int(header["nbchan"])!=131 or int(header["trials"])!=1:
+            if fs!=250 or int(header["nbchan"]) not in (131,132) or int(header["trials"])!=1:
                 raise ValueError("unexpected continuous EEGLAB geometry; see source_geometry above")
-            if paths["fdt"].stat().st_size!=131*n*4:
+            if paths["fdt"].stat().st_size!=int(header["nbchan"])*n*4:
                 raise ValueError("FDT length does not match float32 continuous EEG")
             eeg,per,names=channel_layout(header)
             if channel_names is None:channel_names=names
             if names!=channel_names:raise ValueError("channel order differs across recordings")
             offsets,ratings=trial_alignment(read_tsv(paths["events"]),read_tsv(paths["beh"]),items(header["event"]),fs,n)
-            data=np.memmap(paths["fdt"],dtype="<f4",mode="r",shape=(131,n),order="F")
+            data=np.memmap(paths["fdt"],dtype="<f4",mode="r",shape=(int(header["nbchan"]),n),order="F")
             for offset,rating in zip(offsets,ratings):
                 segment=data[eeg+per,offset:offset+int(18*fs)]
                 X.append(features(segment,fs));Y.append(rating);G.append(sub)
             del data
-            sources.append({"participant":sub,"trials":len(ratings),"files":hashes})
+            sources.append({"participant":sub,"trials":len(ratings),"files":hashes,"recorded_channels":int(header["nbchan"]),"excluded_channels":[c["label"] for c in geometry["channel_layout"] if c["label"] not in names]})
             print(f"Verified alignment and extracted {sub}: {len(ratings)} trials",flush=True)
     return np.asarray(X),np.asarray(Y),np.asarray(G),sources,channel_names
 
