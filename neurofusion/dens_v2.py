@@ -129,8 +129,14 @@ def collect(directory,subjects=SUBJECTS):
             header=raw.get("EEG",raw)
             fs=float(header["srate"])
             n=int(header["pnts"])
+            # Diagnostic metadata only, never raw samples or rating values.
+            geometry={"sampling_hz":fs,"channels":int(header["nbchan"]),"trials":int(header["trials"]),
+                      "points":n,"fdt_bytes":paths["fdt"].stat().st_size,
+                      "channel_layout":[{"label":str(c.get("labels","")),"type":str(c.get("type",""))} for c in items(header["chanlocs"])],
+                      "event_types":sorted({str(e.get("type","")) for e in items(header["event"])})[:20]}
+            print(json.dumps({"source_geometry":geometry}),flush=True)
             if fs!=250 or int(header["nbchan"])!=131 or int(header["trials"])!=1:
-                raise ValueError("unexpected continuous EEGLAB geometry")
+                raise ValueError("unexpected continuous EEGLAB geometry; see source_geometry above")
             if paths["fdt"].stat().st_size!=131*n*4:
                 raise ValueError("FDT length does not match float32 continuous EEG")
             eeg,per,names=channel_layout(header)
