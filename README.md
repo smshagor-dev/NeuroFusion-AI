@@ -2,7 +2,6 @@
 
 Research prototype for uncertainty-aware multimodal affective-state estimation and evidence-aware 3D brain visualization. This is not a clinical tool, a mind reader, or an estimator of individual regional brain activation.
 
-## Phase 1
 - [Research protocol](docs/research-protocol.md)
 - [Dataset registry](configs/datasets.json)
 - Deterministic participant-disjoint split generation and validation.
