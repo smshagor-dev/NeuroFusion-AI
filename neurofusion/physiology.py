@@ -6,7 +6,7 @@ from scipy.ndimage import uniform_filter1d
 BANDS=((4,8),(8,13),(13,30),(30,45))
 
 
-def usable(x):
+def usable(x,check_spikes=True):
     x=np.asarray(x,float)
     if x.ndim!=1 or len(x)<100 or not np.isfinite(x).all():
         return False
@@ -19,7 +19,7 @@ def usable(x):
     # Unit-invariant spike/plateau screen, not a validated artifact detector.
     extreme=np.mean(np.abs(x-center)>12*1.4826*mad)
     plateau=max(np.mean(x==x.min()),np.mean(x==x.max()))
-    return bool(extreme<=.05 and plateau<=.05)
+    return bool((not check_spikes or extreme<=.05) and plateau<=.05)
 
 
 def filtered(x,fs,low,high):
@@ -47,7 +47,9 @@ def ecg_features(x,fs):
 
     Returns missing for unreliable/insufficient intervals. Not clinical HRV.
     """
-    if not usable(x):
+    # QRS complexes are legitimate sharp excursions; do not apply the EEG
+    # amplitude-outlier gate to ECG. Use interval plausibility after detection.
+    if not usable(x,check_spikes=False):
         return np.full(3,np.nan)
     z=filtered(x,fs,5,20)
     center=np.median(z)
