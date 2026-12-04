@@ -76,3 +76,38 @@ a generally superior affect-recognition model. All comparisons are exploratory
 and conditional on predictions from the specified participant-disjoint folds.
 Repeated assessments of the BCMI cohort cannot be treated as independent
 confirmations.
+
+\subsection{Independent EEG-only stimulus-category stress test}
+The independent EmoEEG-MC experiment completed 440 metric cells and sixteen paired contrasts from 1944 trials of 54 participants. Table~\ref{tab:emo-clean} reports all clean comparisons against prevalence and equal fusion. The three cohorts contain 103 participants in total; 3904 metric cells and 166 contrast rows are repeated experimental results, not independent samples.
+
+\begin{table}[htbp]\centering\small
+\caption{Clean-input assigned stimulus-category evaluation. BA denotes balanced accuracy. The prevalence Brier score is 0.25 in all four protocols.}
+\label{tab:emo-clean}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrr}
+\toprule
+Protocol & Equal BA & Equal Brier & RAMF BA & RAMF Brier\\
+\midrule
+Imagery to imagery & .5288 & .2678 & .5298 & .2677\\
+Video to video & .4877 & .2754 & .4856 & .2753\\
+Imagery to video & .5165 & .2707 & .5185 & .2709\\
+Video to imagery & .4671 & .2758 & .4681 & .2758\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Participant-averaged dropout Brier improvement relative to equal fusion and prevalence. Positive values favor RAMF. Holm adjustment is within each four-contrast protocol family.}
+\label{tab:emo-contrast}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrr}
+\toprule
+Protocol & Equal difference & Holm $p$ & Prevalence difference & Holm $p$\\
+\midrule
+Imagery to imagery & .004420 & .0004 & -.026027 & .0004\\
+Video to video & .002388 & .0543 & -.031462 & .0004\\
+Imagery to video & .002966 & .0132 & -.029116 & .0004\\
+Video to imagery & .003752 & .0024 & -.034394 & .0004\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+RAMF was worse than prevalence in all four dropout comparisons, with Holm-adjusted $p=0.0004$ in each. Three comparisons against equal fusion were positive and significant; video-to-video was not significant. Against availability-only weighting, three effects were nonsignificant and imagery-to-video showed a small significant negative effect ($-0.0000964$, adjusted $p=0.0148$). Thus the incremental contribution of the learned reliability term is not established, even though weighting can reduce error relative to equal fusion. The independent analysis is not multimodal self-report validation.
