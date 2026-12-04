@@ -68,6 +68,6 @@ class PublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             m=self.fixture(root)
-            m["../outside"]="fake"
+            m["files"]["../outside"]="fake"
             (root/"experiment-manifest.json").write_text(json.dumps(m))
             self.assertFalse(audit(root)["integrity_passed"])

@@ -1,0 +1,31 @@
+name: Public BCMI empirical pilot
+on:
+  push:
+    branches: ['research/neurofusion-development']
+    paths:
+      - 'neurofusion/bcmi_pilot.py'
+      - '.github/workflows/public-data-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-public-data.txt
+      - run: python -m neurofusion.bcmi_pilot --output artifacts/bcmi-pilot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bcmi-pilot-aggregate
+          path: artifacts/bcmi-pilot/aggregate.json
+          if-no-files-found: error
+          retention-days: 30
