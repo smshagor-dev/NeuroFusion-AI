@@ -11,3 +11,6 @@ python -m neurofusion.bcmi_pilot --output artifacts/bcmi-pilot
 ```
 
 Record outcome of real-data execution, including failures; do not describe the planned 408 cells as completed before the aggregate artifact exists.
+
+## EDF metadata compatibility
+The first public run downloaded the recording but failed because the EDF reader rejected the recording start date. A deterministic compatibility step now replaces invalid fixed-width EDF date/time fields in the temporary local copy only, using an arbitrary valid placeholder. Original file digest is recorded before modification and normalized field names are recorded. No signal bytes, event offsets, rating values or valid metadata are altered. The replacement is not an acquisition timestamp and must not be used as evidence. Other EDF parse errors still fail closed.

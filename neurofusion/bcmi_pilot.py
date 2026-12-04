@@ -51,6 +51,34 @@ def fetch(url, path, limit=200_000_000):
     return h.hexdigest(),total
 
 
+def normalize_edf_date(path):
+    """Repair only invalid fixed-width EDF date/time fields in a temporary copy.
+
+    Source digest is taken before this step; sample payload is untouched.
+    An anonymized placeholder is used only when the field is not a valid date/time.
+    """
+    from datetime import datetime
+    with path.open("r+b") as f:
+        header=f.read(256)
+        if len(header)!=256 or header[:8]!=b"0       ":
+            raise ValueError("not a conventional EDF header")
+        changed=[]
+        for start,end,pattern,replacement,field in (
+            (168,176,"%d.%m.%y",b"01.01.85","start_date"),
+            (176,184,"%H.%M.%S",b"00.00.00","start_time")):
+            raw=header[start:end]
+            try:
+                value=raw.decode("ascii")
+                if not re.fullmatch(r"\d{2}\.\d{2}\.\d{2}",value):
+                    raise ValueError("invalid fixed-width field")
+                datetime.strptime(value,pattern)
+            except (UnicodeError,ValueError):
+                f.seek(start)
+                f.write(replacement)
+                changed.append(field)
+    return changed
+
+
 def extract_window(reader, channels, start, seconds=18):
     values=[]
     ratings=[]
@@ -104,6 +132,9 @@ def collect(directory):
             starts=sorted({float(r["onset"]) for r in rows if 1<=int(r["trial_type"])<=9})
             if len(starts)!=18:
                 raise ValueError(f"{sub}: expected 18 trial onsets, got {len(starts)}")
+            normalized_fields=normalize_edf_date(edf)
+            if normalized_fields:
+                print(f"{sub}: normalized invalid EDF metadata fields {normalized_fields}",flush=True)
             reader=pyedflib.EdfReader(str(edf))
             try:
                 labels=[s.strip().upper() for s in reader.getSignalLabels()]
@@ -115,7 +146,7 @@ def collect(directory):
                     X.append(x);Y.append(y);G.append(sub);T.append(index+1)
             finally:
                 reader.close()
-            sources.append({"participant":sub,"edf_sha256":dhash,"bytes":size,"events_sha256":ehash,"channels_sha256":chash})
+            sources.append({"participant":sub,"edf_sha256":dhash,"bytes":size,"events_sha256":ehash,"channels_sha256":chash,"normalized_edf_metadata_fields":normalized_fields})
         print(f"Extracted {sub}: {len(starts)} trials",flush=True)
     return np.array(X),np.array(Y),np.array(G),np.array(T),sources
 
