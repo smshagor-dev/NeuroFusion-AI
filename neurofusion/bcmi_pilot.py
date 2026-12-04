@@ -18,6 +18,8 @@ import numpy as np
 import pyedflib
 from scipy.signal import welch
 from sklearn.model_selection import GroupKFold
+from sklearn.ensemble import HistGradientBoostingClassifier
+from neurofusion.exact_inference import exact_sign_flip
 
 from neurofusion.baselines import make_model, metrics
 from neurofusion.fusion import learn_reliability, fuse
@@ -203,6 +205,8 @@ def evaluate(X,ratings,groups,repeats=3,exclude_midpoint=False):
         y=(ratings[:,ti]>4.5).astype(int)
         out={(s.name,m):np.full((len(X),3),np.nan) for s in cases for m in METHODS}
         audit=[]
+        # Exploratory clean-data controls, evaluated on exactly the same fit/test partitions.
+        controls={m:np.full(len(X),np.nan) for m in ("fit_prevalence","eeg_lr","peripheral_lr","early_hist_gradient_boosting")}
         for fold in range(5):
             train=eligible[folds[eligible]!=fold];test=eligible[folds[eligible]==fold]
             if not len(test):
@@ -215,6 +219,16 @@ def evaluate(X,ratings,groups,repeats=3,exclude_midpoint=False):
                 oof[b],oq[b]=expert(X,y,fit[a],fit[b],42)
             rel=learn_reliability(oof,oq,y[fit])
             prior=float(y[fit].mean())
+            controls["fit_prevalence"][test]=prior
+            clean_p,_=expert(X,y,fit,test,42)
+            controls["eeg_lr"][test]=clean_p[:,0]
+            controls["peripheral_lr"][test]=clean_p[:,1]
+            # Fixed settings, no test-guided tuning; independent tree-based comparator.
+            tree=HistGradientBoostingClassifier(max_iter=100,max_leaf_nodes=15,
+                min_samples_leaf=15,l2_regularization=1.0,early_stopping=False,random_state=42)
+            tree.fit(X[fit],y[fit])
+            pred=tree.predict_proba(X[test])[:,1]
+            controls["early_hist_gradient_boosting"][test]=np.where(np.isfinite(X[test]).any(axis=1),pred,prior)
             scale=np.array([np.std(v[np.isfinite(v)]) if np.isfinite(v).any() else 0 for v in X[fit].T])
             matrix=np.concatenate([X[fit],X[cal],*[perturb(X[test],scale,s,fold) for s in cases]])
             labels=np.zeros(len(matrix),int);labels[:len(fit)]=y[fit]
@@ -245,17 +259,23 @@ def evaluate(X,ratings,groups,repeats=3,exclude_midpoint=False):
             b=out[scenario.name,"equal_calibrated"][eligible]
             matched[scenario.name]=compare(y[eligible],(a[:,0],a[:,1].astype(bool)),(b[:,0],b[:,1].astype(bool)))
         summaries[task+"/matched_coverage"]=matched
+        summaries[task+"/clean_controls"]={m:metrics(y[eligible],v[eligible]) for m,v in controls.items()}
         summaries[task+"/cohort"]={"trials":len(eligible),"participants":len(set(groups[eligible])),
-            "high_count":int(y[eligible].sum()),"calibration":audit}
+            "high_count":int(y[eligible].sum()),"calibration":audit,
+            "exact_midpoint_trials_full_cohort":int((ratings[:,ti]==4.5).sum()),
+            "participants_all_midpoint":sum(bool(np.all(ratings[groups==g,ti]==4.5)) for g in set(groups))}
         dropout=[s.name for s in cases if s.kind in ("eeg_dropout","peripheral_dropout")]
         for reference in ("equal_raw","quality_raw","global_reliability_raw"):
             differences=[]
             for g in sorted(set(groups[eligible])):
                 keep=eligible[groups[eligible]==g]
                 differences.append(float(np.mean([np.mean((out[s,reference][keep,0]-y[keep])**2-(out[s,"ramf_raw"][keep,0]-y[keep])**2) for s in dropout])))
-            contrasts.append({"task":task,"reference":reference,"endpoint":"dropout_brier_improvement",**paired_summary(differences)})
+            contrasts.append({"task":task,"reference":reference,"endpoint":"dropout_brier_improvement",**paired_summary(differences),
+                              "exact_sign_flip_p":exact_sign_flip(differences)})
     for r,p in zip(contrasts,holm([r["p_value"] for r in contrasts])):
         r["holm_p"]=p
+    for r,p in zip(contrasts,holm([r["exact_sign_flip_p"] for r in contrasts])):
+        r["exact_holm_p"]=p
     return {"results":summaries,"exploratory_contrasts":contrasts}
 
 
