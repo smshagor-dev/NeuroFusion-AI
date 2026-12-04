@@ -1,6 +1,6 @@
-WORKING DRAFT — not for submission; finalize after empirical evaluation.
+WORKING DRAFT — author approval and independent EEG replication pending.
 
-- Availability-conditioned fusion combines EEG and peripheral features.
-- Cross-fitted Brier errors determine modality reliability weights.
-- Separate participant calibration supports selective prediction.
-- Paired feature perturbations test missing-channel robustness.
+- Reliability weighting reduced dropout Brier error in BCMI.
+- The dropout advantage did not replicate on peripheral-only CASE.
+- More complex representations did not establish superior discrimination.
+- Calibration-set coverage did not guarantee held-out coverage.
