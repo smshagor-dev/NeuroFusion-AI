@@ -23,6 +23,18 @@ from neurofusion.statistics import paired_summary,holm
 RECORDINGS=tuple((person,run) for person in range(1,20) for run in range(1,6)
                  if (person,run)!=(6,5))
 METHODS=("prior","equal","quality","global_reliability","ramf","augmented_equal","augmented_ramf")
+# Identified before any expanded-cohort model outcomes, from pinned events.tsv.
+KNOWN_INVALID=(17,2)
+
+
+def trial_starts(rows):
+    starts=[float(r["onset"]) for r in rows if 1<=int(r["trial_type"])<=9]
+    if len(starts)!=18 or len(set(starts))!=18 or not np.isfinite(starts).all() or min(starts)<=0:
+        raise ValueError("expected 18 unique positive trial onsets")
+    starts=sorted(starts)
+    if min(np.diff(starts))<21:
+        raise ValueError("overlapping annotated trial windows")
+    return starts
 
 
 def collect(directory):
@@ -41,8 +53,17 @@ def collect(directory):
             if not set((*EEG,*PERIPH,"VA1","VA2")).issubset(names):
                 raise ValueError(f"{sub}/{run}: missing channel metadata")
             with events.open(newline="") as f:
-                starts=sorted({float(r["onset"]) for r in csv.DictReader(f,delimiter="\t") if 1<=int(r["trial_type"])<=9})
-            if len(starts)!=18:raise ValueError(f"{sub}/{run}: unexpected trial count")
+                rows=list(csv.DictReader(f,delimiter="\t"))
+            if (person,run)==KNOWN_INVALID:
+                observed=[float(r["onset"]) for r in rows if 1<=int(r["trial_type"])<=9]
+                if len(observed)!=18 or observed.count(0)!=12 or len(set(observed))!=7:
+                    raise ValueError("pinned malformed event structure changed")
+                sources.append({"participant":sub,"run":run,"status":"excluded",
+                    "reason":"12 zero onsets among 18 events; seven unique onsets",
+                    "edf_sha256":dh,"events_sha256":eh,"channels_sha256":ch,"bytes":size})
+                print(f"Excluded {sub} run {run}: ambiguous event timestamps",flush=True)
+                continue
+            starts=trial_starts(rows)
             repairs=normalize_edf_date(edf)
             reader=pyedflib.EdfReader(str(edf))
             try:
@@ -53,7 +74,7 @@ def collect(directory):
                     x,y=extract_window(reader,channels,round((onset+1)*1000))
                     X.append(x);Y.append(y);G.append(sub);R.append(run)
             finally:reader.close()
-            sources.append({"participant":sub,"run":run,"trials":len(starts),"edf_sha256":dh,
+            sources.append({"participant":sub,"run":run,"status":"included","trials":len(starts),"edf_sha256":dh,
                 "events_sha256":eh,"channels_sha256":ch,"bytes":size,"normalized_edf_metadata_fields":repairs})
         print(f"Extracted {sub} run {run}: {len(starts)} trials",flush=True)
     return np.array(X),np.array(Y),np.array(G),np.array(R),sources
@@ -125,10 +146,12 @@ def main():
     args=parser.parse_args()
     start=perf_counter()
     with tempfile.TemporaryDirectory() as tmp:X,y,g,r,sources=collect(tmp)
-    if len(sources)!=94 or len(g)!=1692 or len(set(g))!=19:raise ValueError("incomplete pinned release")
+    included=[s for s in sources if s["status"]=="included"]
+    if len(sources)!=94 or len(included)!=93 or len(g)!=1674 or len(set(g))!=19:
+        raise ValueError("incomplete pinned eligible release")
     result={"subject_disjoint":evaluate(X,y,g,r),"subject_and_run_disjoint":evaluate(X,y,g,r,True),
         "evidence":"expanded_same_development_cohort","dataset_doi":DOI,"metadata_commit":RELEASE,
-        "participants":len(set(g)),"trials":len(g),"recordings":len(sources),
+        "participants":len(set(g)),"trials":len(g),"recordings":len(included),"source_recordings":len(sources),
         "missing_source_recordings":["sub-06/run5"],"sources":sources,"elapsed_seconds":perf_counter()-start}
     args.output.mkdir(parents=True,exist_ok=False)
     (args.output/"aggregate.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
