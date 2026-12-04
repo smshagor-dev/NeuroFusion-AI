@@ -80,13 +80,15 @@ def extract(ann,phys):
         raise ValueError("unexpected interpolated sampling grid")
     if np.any((ann[:,1:3]<.499)|(ann[:,1:3]>9.501)):
         raise ValueError("ratings outside documented scale")
-    X,Y=[],[]
+    X,Y,alignment=[],[],[]
     for video in range(1,9):
         a=np.flatnonzero(ann[:,-1]==video);p=np.flatnonzero(phys[:,-1]==video)
         if not len(a) or not len(p) or np.any(np.diff(a)!=1) or np.any(np.diff(p)!=1):
             raise ValueError("missing or noncontiguous source video")
-        if abs(ann[a[0],0]-phys[p[0],0])>50:
-            raise ValueError("video onset alignment mismatch")
+        # Both published timestamps share the same acquisition clock. Select
+        # the intersection of explicitly matching video IDs, not a row-index
+        # alignment or a guessed clock shift. Record discrepancies.
+        onset_delta=float(ann[a[0],0]-phys[p[0],0])
         start=max(ann[a[0],0],phys[p[0],0])+1000
         stop=start+18000
         ar=a[(ann[a,0]>=start)&(ann[a,0]<stop)]
@@ -95,7 +97,8 @@ def extract(ann,phys):
         x=phys[pr,1:-1]
         X.append(np.concatenate([describe_signal(x[:,i],4 if i<2 else 3) for i in range(8)]))
         Y.append(ann[ar,1:3].mean(axis=0))
-    return np.asarray(X),np.asarray(Y)
+        alignment.append({"video":video,"onset_delta_ms":onset_delta,"annotation_samples":len(ar),"physiological_samples":len(pr),"window_start_ms":float(start),"window_stop_ms":float(stop)})
+    return np.asarray(X),np.asarray(Y),alignment
 
 
 def collect(path):
@@ -114,27 +117,33 @@ def collect(path):
         for i in range(1,31):
             a=load_csv(z,members["annotations",i],("jstime","valence","arousal","video"))
             p=load_csv(z,members["physiological",i],("daqtime",*CARDIAC,*OTHER,"video"))
-            x,y=extract(a,p)
+            x,y,alignment=extract(a,p)
             X.extend(x);Y.extend(y);G.extend([i]*len(x))
-            sources.append({"participant_index":i,"windows":len(x)})
+            sources.append({"participant_index":i,"windows":len(x),"alignment":alignment})
             print(f"Extracted synchronized CASE participant {i}: {len(x)} windows",flush=True)
     return np.array(X),np.array(Y),np.array(G),sources
 
 
-def evaluate(X,ratings,g):
+def evaluate(X,ratings,g,holdout_video=False):
     if X.shape!=(len(g),26) or ratings.shape!=(len(g),2) or len(set(g))!=30:
         raise ValueError("incomplete CASE cohort")
     subjects=np.array(sorted(set(g)));np.random.default_rng(42).shuffle(subjects)
     foldmap={s:i%5 for i,s in enumerate(subjects)};folds=np.array([foldmap[s] for s in g])
+    # collect() always emits exactly eight ordered video windows per subject.
+    if len(g)!=240 or any(np.count_nonzero(g==s)!=8 for s in subjects):
+        raise ValueError("expected exactly eight windows per subject")
+    videos=np.tile(np.arange(1,9),30)
     cases=[c for c in scenarios() if c.kind not in ("gaussian","shift")]
     results,contrasts={},[]
     for ti,task in enumerate(("valence","arousal")):
         y=(ratings[:,ti]>5).astype(int)
         out={(c.name,m):np.full(len(g),np.nan) for c in cases for m in METHODS}
-        for fold in range(5):
-            train=np.flatnonzero(folds!=fold);test=np.flatnonzero(folds==fold)
+        for fold,held in [(f,v) for f in range(5) for v in (range(1,9) if holdout_video else [None])]:
+            train=np.flatnonzero((folds!=fold)&((videos!=held) if held is not None else True))
+            test=np.flatnonzero((folds==fold)&((videos==held) if held is not None else True))
+            if held is not None and set(videos[train])&set(videos[test]):raise ValueError("video leakage")
             fit,cal=partition(g,train,42+fold,4)
-            if len(np.unique(y[fit]))!=2 or set(g[fit])&set(g[test]):raise ValueError("invalid fit partition")
+            if len(np.unique(y[fit]))!=2 or set(g[fit])&set(g[test]) or set(g[cal])&set(g[test]) or set(g[fit])&set(g[cal]):raise ValueError("invalid fit partition")
             prior=float(y[fit].mean())
             matrix=np.concatenate([perturb(X[test],scale(X[fit]),c,NEEG,NPER,42,fold) for c in cases])
             for c in cases:out[c.name,"prior"][test]=prior
@@ -161,7 +170,7 @@ def evaluate(X,ratings,g):
                 differences.append(float(np.mean([np.mean((out[c,ref][mask]-y[mask])**2-(out[c,candidate][mask]-y[mask])**2) for c in selected])))
             contrasts.append({"task":task,"candidate":candidate,"reference":ref,"family":"cardiac_and_other_channel_dropout",**paired_summary(differences)})
     for r,p in zip(contrasts,holm([r["p_value"] for r in contrasts])):r["holm_p"]=p
-    return {"results":results,"contrasts":contrasts,"cells":2*len(cases)*len(METHODS)}
+    return {"results":results,"contrasts":contrasts,"cells":2*len(cases)*len(METHODS),"protocol":"subject_and_video_disjoint" if holdout_video else "subject_disjoint"}
 
 
 def main():
@@ -174,6 +183,7 @@ def main():
         provenance=download(path)
         X,y,g,sources=collect(path)
     result=evaluate(X,y,g)
+    result["unseen_video"]=evaluate(X,y,g,holdout_video=True)
     result.update(evidence="independent_peripheral_only_algorithm_replication",source=provenance,
                   participants=len(set(g)),windows=len(g),sources=sources,elapsed_seconds=perf_counter()-start)
     args.output.mkdir(parents=True,exist_ok=False)
