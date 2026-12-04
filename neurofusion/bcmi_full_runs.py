@@ -37,7 +37,7 @@ def trial_starts(rows):
     return starts
 
 
-def collect(directory):
+def collect(directory, representation=None):
     X,Y,G,R,sources=[],[],[],[],[]
     for person,run in RECORDINGS:
         sub=f"sub-{person:02d}"
@@ -72,6 +72,8 @@ def collect(directory):
                 channels={name:labels.index(name.upper()) for name in (*EEG,*PERIPH,"VA1","VA2")}
                 for onset in starts:
                     x,y=extract_window(reader,channels,round((onset+1)*1000))
+                    if representation is not None:
+                        x=representation(reader,channels,round((onset+1)*1000),x)
                     X.append(x);Y.append(y);G.append(sub);R.append(run)
             finally:reader.close()
             sources.append({"participant":sub,"run":run,"status":"included","trials":len(starts),"edf_sha256":dh,
