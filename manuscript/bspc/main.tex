@@ -1,0 +1,100 @@
+\documentclass[preprint,12pt,numbers]{elsarticle}
+\usepackage{amsmath,amssymb,booktabs,graphicx,url}
+\usepackage{lineno}
+\journal{Biomedical Signal Processing and Control}
+\begin{document}
+\begin{frontmatter}
+\title{Availability-conditioned reliability fusion with calibrated abstention for subject-independent EEG and physiological affect recognition}
+\author{Author details pending confirmation}
+\begin{abstract}
+Physiological affect estimation is complicated by heterogeneous measurements, unavailable channels and uncertain predictions. This study proposes a lightweight reliability-aware adaptive multimodal fusion (RAMF) procedure for predicting binary participant-reported valence and arousal. Modality-specific logistic experts are combined using feature availability and cross-fitted probability error estimates. A separate participant calibration partition determines a probability mapping and confidence threshold. The evaluation protocol contrasts the procedure with conventional classifiers and controlled fusion ablations under fixed feature-space perturbations, using participant-disjoint validation and paired participant-level analysis. A local visualization interface separates structural anatomy, recorded sensor samples and statistical predictions. The software pipeline has been exercised on synthetic fixtures; evaluation on authorized human data has not been performed. No empirical improvement, physiological robustness, or clinical validity is established.
+\end{abstract}
+\begin{keyword}
+Electroencephalography \sep Physiological signals \sep Affective computing \sep Multimodal fusion \sep Probability calibration \sep Selective prediction
+\end{keyword}
+\end{frontmatter}
+\linenumbers
+\noindent\textbf{Working manuscript --- not for submission. Empirical results and author declarations remain pending.}
+
+\section{Introduction}
+Affective ratings provide an operational target rather than direct access to an individual's emotional experience. The DEAP dataset offers paired EEG, peripheral physiological signals and self-reported ratings \cite{ref1}. The practical challenge is not merely combining measurements: a modality may be partially unavailable or systematically unreliable. Prior work explicitly models cross-modal credibility \cite{ref2}, addresses missing modalities across datasets \cite{ref3} and evaluates cross-subject models under modality loss and noise \cite{ref4}. Thus reliability weighting, incomplete-modality recognition and corruption testing are established research directions, not novelty claims of this study.
+
+We examine whether a compact fusion rule conditioned on feature completeness and held-out prediction errors offers a useful trade-off among discrimination, probabilistic error and selective coverage. Calibration and selective classification have established methodological precedents \cite{ref5,ref6}. The candidate contribution is the specific shrunk Brier-error weighting rule and its controlled fixed-expert ablations. Its comparative value remains a hypothesis. A targeted literature scan is recorded separately; a systematic review and stronger direct comparisons are still required.
+
+\section{Materials and methods}
+\#\#\# Dataset and endpoint
+The planned primary dataset is the authorized DEAP preprocessed Python release \cite{ref1}. Its documented design comprises 32 participants, 40 trials per participant, 32 EEG and eight peripheral channels, 128 Hz sampling, three seconds of baseline and 60 seconds of stimulus. These are expected counts, not audited observations. Each endpoint is binary: rating strictly above 5 on the 1--9 scale versus rating at most 5. The midpoint-exclusion sensitivity analysis from the initial protocol is not implemented and remains outstanding. The release channel order, units, labels, access terms and cohort integrity must be checked before interpreting results.
+
+\#\#\# Feature extraction
+The adapter expects a 40 \(\times\) 40 \(\times\) 8064 signal array and 40 \(\times\) 4 ratings for each participant. Existing preprocessed EEG is not filtered a second time. Subtract the prestimulus channel mean. Estimate power spectral density using Welch's method with 256-sample windows, 128-sample overlap and constant detrending. Log band powers use [4,8), [8,13), [13,30) and [30,45) Hz, floored at $10^{-20}$ before natural logarithm. This yields 128 EEG features. For each of eight peripheral channels compute stimulus mean after baseline subtraction, standard deviation and mean absolute adjacent difference (24 features). Reject nonfinite or at least 99\% flat stimulus channels and mark their features missing. No learned population statistic is fitted during feature extraction. Mean subtraction is not spectral baseline normalization.
+
+\#\#\# Participant-disjoint models
+Generate five deterministic outer folds with seed 42. For the conventional baseline suite, select hyperparameters with four inner group folds; median imputation and standardization are fitted inside training pipelines. Compare LR ($C$ = 0.1, 1, 10), RBF SVM (same C grid), and random forest (100 trees, minimum leaf sizes 1, 4, 10) for each view and early concatenation, plus equal-weight masked LR late fusion. SVM probability mapping uses selected inner held-out scores; selection and mapping reuse those scores, a limitation. The controlled RAMF ablations instead use $C$ = 1 for both logistic experts to isolate weighting.
+
+\#\#\# Reliability-aware adaptive multimodal fusion
+For modality m, define $q_m$ as its fraction of finite features. Let $p_{im}$ denote the inner out-of-fold probability and $y_i$ the binary outcome for an available modality. Its global Brier error $g_m$ is the mean of $(p_{im}-y_i)^2$ across available cross-fitted rows. Partition $q_m$ into four intervals using edges 0.25, 0.5 and 0.75. In bin k, estimate
+
+\begin{equation}
+e_{mk}=\frac{\sum_{i\in I_{mk}}(p_{im}-y_i)^2+20g_m}{n_{mk}+20},
+\label{eq:reliability}
+\end{equation}
+where $I_{mk}$ is the set of available inner out-of-fold predictions in bin $k$ and $n_{mk}=|I_{mk}|$.
+
+Unavailable experts or experts without usable training evidence are excluded. For eligible experts, the normalized reliability weights and fused probability are defined by \begin{align}
+r_m &= \frac{q_m}{0.01+e_{mk}},\\
+w_m &= \frac{r_m}{\sum_{j\in A}r_j},\\
+p_{\mathrm{fused}} &= \sum_{m\in A}w_mp_m,
+\end{align}
+where $A$ denotes the set of eligible experts. Equal, availability-only and global-error-only weights are controlled ablations using the same predictions. Empty quality bins shrink to the global error. If no eligible expert is available, retain the fitting-set class prevalence only as a flagged evaluation placeholder and abstain.
+
+\#\#\# Calibration and selective prediction
+For each outer fold reserve ceil(25\%) of training participants (at least two) as an independent calibration group. The remainder alone fits experts and cross-fitted reliability. Apply a positive-slope logistic mapping to clipped fused logits using available calibration examples; explicitly fall back to identity if fewer than 20 available examples, only one class, or nonpositive slope. Choose a confidence threshold using the calibration set to target 80\% total coverage, including ties. Evaluate frozen thresholds on outer test data. Report Brier score, negative log likelihood, positive-class ten-bin ECE, balanced accuracy, macro-F1, coverage and error among accepted predictions. Predictive binary entropy is descriptive. Explain each logistic expert through standardized/imputed feature times coefficient plus intercept; raw fusion contributions are weighted expert deviations from the fitting prevalence, not calibrated-output attributions.
+
+\#\#\# Controlled robustness and statistics
+Fit models and calibration once per task/fold on unperturbed inputs. Apply only held-out feature perturbations: grouped EEG and peripheral dropout at 25\%, 50\%, 75\%; Gaussian noise at 0.25, 0.5, 1 training SD; positive shifts at 0.5, 1, 2 training SD; complete EEG, peripheral and joint loss. Three repeats for stochastic families, common random directions across severity and common perturbations across methods/tasks. Thirty-four scenarios including clean, six methods and two endpoints define 408 cells, not 408 independent samples.
+
+The twelve prospective contrasts compare raw RAMF against equal weighting under dropout (Brier score and balanced accuracy), against availability-only and global-error-only weighting under dropout (Brier score), against equal weighting under noise and shifts (Brier score), and calibrated versus raw RAMF on clean inputs (Brier score), separately for both endpoints. Average relevant paired scenario differences within each participant, then compute participant-bootstrap marginal 95\% percentile intervals (10,000 draws), two-sided paired sign-flip p-values (exact for at most 16 participants, otherwise 10,000 draws with plus-one correction), Cohen's dz and one Holm adjustment family of twelve. Sign-flip validity depends on symmetry/exchangeability; treat inference as conditional on fixed out-of-fold predictions. Single-class participants have undefined balanced accuracy and are excluded pairwise only for that endpoint. No selective-risk superiority is claimed without comparable coverage.
+
+\section{Results}
+\textbf{Empirical evaluation pending.} No results from authorized human data are available. The final section will report cohort characteristics, baseline performance, controlled fusion comparisons, calibration, robustness, participant-level uncertainty and measured computational cost. Synthetic software fixtures are excluded from scientific outcome tables.
+
+\section{Discussion}
+RAMF is an interpretable heuristic rather than an optimal or causal estimator. A finite-feature fraction measures availability, not sensor fidelity. Finite-valued corruptions may pass this proxy unchanged; reliability bins learned on clean training data may not transfer to unseen corruption. Partial modality availability and calibration fallback may also interact with class imbalance. The experiment estimates generalization to held-out participants of one dataset, not to independent stimuli, devices, populations or clinical contexts. Overlapping cross-validation training sets and shared stimuli limit inferential independence. Conditional participant resampling does not account for full retraining variability.
+
+The 80\% calibration coverage setting is a target, not a guarantee of test coverage or bounded error. Selective risk comparisons at unequal coverage are descriptive. Neither entropy nor expert coefficients establish causal or epistemic uncertainty. Structural atlases and population-level neuroimaging associations \cite{ref7,ref8} do not localize an individual's emotional state. The browser prototype uses a synthetic phantom until authorized atlas assets are independently validated. The gaze and gesture interfaces do not provide affect labels, and trial-level models do not establish continuous real-time emotion inference. Discuss observed findings, including negative results, only after analysis.
+
+\section{Conclusions}
+The proposed framework defines a participant-disjoint evaluation of availability-conditioned reliability weighting and calibrated selective prediction. Its empirical utility cannot be established until the planned experiments are completed on authorized physiological recordings.
+
+\section*{Ethics statement}
+No new human data were collected for the current software work. Secondary-use permissions and institutional requirements remain to be confirmed.
+
+\section*{CRediT authorship contribution statement}
+Pending author confirmation.
+
+\section*{Declaration of competing interest}
+Pending author confirmation.
+
+\section*{Funding}
+Pending author confirmation.
+
+\section*{Data availability}
+The intended DEAP release is available through the dataset custodians subject to access and use terms: \url{https://www.eecs.qmul.ac.uk/mmv/datasets/deap/download.html}. No participant-level data accompany this draft.
+
+\section*{Code availability}
+The development repository is currently private. An immutable public release and applicable licensing must be confirmed before submission.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+AI assistance was used in drafting and formatting this working manuscript. The authors must verify all content, disclose the actual scope of assistance and approve the final statement before submission.
+
+\begin{thebibliography}{99}
+\bibitem{ref1} S. Koelstra et al., DEAP: a database for emotion analysis using physiological signals, IEEE Trans. Affect. Comput. 3 (2012) 18--31. \url{https://doi.org/10.1109/T-AFFC.2011.15}.
+\bibitem{ref2} Y. Zhang, H. Liu, D. Wang, D. Zhang, T. Lou, Q. Zheng, C. Quek, Cross-modal credibility modelling for EEG-based multimodal emotion recognition, J. Neural Eng. 21 (2024) 026040. \url{https://doi.org/10.1088/1741-2552/ad3987}.
+\bibitem{ref3} Z. Li, S.-H. Zhong, Y. Wen, C. Li, C.-M. Vong, C. Chen, Joint learning across multi-source datasets for multi-modal emotion recognition under missing modalities, J. Comput. Des. Eng. 13 (2026) 84--96. \url{https://academic.oup.com/jcde/article/13/3/84/8440134}.
+\bibitem{ref4} P. Li, A. Li, X. Li, Z. Lv, Cross-subject emotion recognition with CT-ELCAN: leveraging cross-modal transformer and enhanced learning-classify adversarial network, Bioengineering 12 (2025) 528. \url{https://doi.org/10.3390/bioengineering12050528}.
+\bibitem{ref5} C. Guo, G. Pleiss, Y. Sun, K.Q. Weinberger, On calibration of modern neural networks, Proc. ICML, PMLR 70 (2017) 1321--1330. \url{https://proceedings.mlr.press/v70/guo17a.html}.
+\bibitem{ref6} Y. Geifman, R. El-Yaniv, Selective classification for deep neural networks, NeurIPS 30 (2017). \url{https://papers.neurips.cc/paper/2017/hash/4a8423d5e91fda00bb7e46540e2b0cf1-Abstract.html}.
+\bibitem{ref7} K. Vytal, S. Hamann, Neuroimaging support for discrete neural correlates of basic emotions: a voxel-based meta-analysis, J. Cogn. Neurosci. 22 (2010) 2864--2885. \url{https://doi.org/10.1162/jocn.2009.21366}.
+\bibitem{ref8} A.L. Manera, M. Dadar, V. Fonov, D.L. Collins, CerebrA, registration and manual label correction of Mindboggle-101 atlas for MNI-ICBM152 template, Sci. Data 7 (2020) 237. \url{https://doi.org/10.1038/s41597-020-0557-9}.
+\end{thebibliography}
+\end{document}

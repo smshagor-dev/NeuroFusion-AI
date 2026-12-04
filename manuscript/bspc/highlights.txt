@@ -1,0 +1,6 @@
+WORKING DRAFT — not for submission; finalize after empirical evaluation.
+
+- Availability-conditioned fusion combines EEG and peripheral features.
+- Cross-fitted Brier errors determine modality reliability weights.
+- Separate participant calibration supports selective prediction.
+- Paired feature perturbations test missing-channel robustness.
