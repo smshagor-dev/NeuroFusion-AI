@@ -7,6 +7,7 @@ import csv
 import hashlib
 import json
 import re
+import subprocess
 import tempfile
 from pathlib import Path
 from time import perf_counter
@@ -73,6 +74,18 @@ def trial_alignment(events,beh,header_events,fs,n_samples):
     length=int(18*fs)
     if np.any(offsets<0) or np.any(offsets+length>n_samples) or np.any(np.diff(offsets)<length):
         raise ValueError("invalid or overlapping stimulus windows")
+    # Ensure no ratings screen or recording interruption enters the 18-s segment.
+    for i,offset in enumerate(offsets):
+        start=observed[i]
+        end=start+length
+        next_stimulus=observed[i+1] if i+1<len(observed) else float("inf")
+        rating_events=[float(r["onset"]) for r in events if r["trial_type"].strip().lower()=="vlnc"
+                       and start<float(r["onset"])<next_stimulus]
+        if len(rating_events)!=1 or rating_events[0]<end:
+            raise ValueError("stimulus window not independently bounded by rating onset")
+        if any(start<float(r["onset"])<end and r["trial_type"].strip().lower() in
+               ("boundary","puse","ibeg","stop") for r in events):
+            raise ValueError("recording interruption within stimulus window")
     return offsets,np.array(ratings)
 
 
@@ -116,7 +129,23 @@ def features(segment,fs):
     return np.asarray(values)
 
 
-def collect(directory,subjects=SUBJECTS):
+def verify_annex(path,relative,checkout):
+    pointer=subprocess.check_output(["git","-C",str(checkout),"show",RELEASE+":"+relative],text=True).strip()
+    match=re.fullmatch(r"MD5E-s(\d+)--([a-f0-9]{32})\.(set|fdt)",pointer.split("/")[-1])
+    if not match or path.stat().st_size!=int(match[1]):
+        raise RuntimeError("pinned annex file size differs: "+relative)
+    h=hashlib.md5(usedforsecurity=False)
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
+    if h.hexdigest()!=match[2]:
+        raise RuntimeError("pinned annex content digest differs: "+relative)
+    return h.hexdigest()
+
+
+def collect(directory,checkout,subjects=SUBJECTS,allow_exclusions=False):
+    revision=subprocess.check_output(["git","-C",str(checkout),"rev-parse","HEAD"],text=True).strip()
+    if revision!=RELEASE:
+        raise RuntimeError("metadata checkout does not match pinned release")
     X,Y,G,sources=[],[],[],[]
     channel_names=None
     for sub in subjects:
@@ -125,37 +154,49 @@ def collect(directory,subjects=SUBJECTS):
             stem=sub+"/eeg/"+sub+"_task-Emotion"
             paths={k:tmp/name for k,name in (("set","recording.set"),("fdt","recording.fdt"),("events","events.tsv"),("beh","beh.tsv"))}
             hashes={}
-            for key,url,limit in (
-                ("set",DATA+stem+"_eeg.set",50_000_000),
-                ("fdt",DATA+stem+"_eeg.fdt",600_000_000),
-                ("events",META+sub+"/eeg/"+sub+"_task-emotion_events.tsv",1_000_000),
-                ("beh",META+sub+"/beh/"+sub+"_task-Emotion_beh.tsv",1_000_000)):
-                h,size=fetch(url,paths[key],limit)
+            for key,relative,limit in (
+                ("set",stem+"_eeg.set",50_000_000),
+                ("fdt",stem+"_eeg.fdt",600_000_000),
+                ("events",sub+"/eeg/"+sub+"_task-emotion_events.tsv",1_000_000),
+                ("beh",sub+"/beh/"+sub+"_task-Emotion_beh.tsv",1_000_000)):
+                h,size=fetch((DATA if key in ("set","fdt") else META)+relative,paths[key],limit)
                 hashes[key]={"sha256":h,"bytes":size}
+                if key in ("set","fdt"):
+                    hashes[key]["verified_annex_md5"]=verify_annex(paths[key],relative,checkout)
+            item={"participant":sub,"files":hashes}
+            # Only explicit geometry/alignment validation failures can exclude
+            # recordings. Download, pinned hash, parser and inference failures abort.
             raw=loadmat(paths["set"],simplify_cells=True)
             header=raw.get("EEG",raw)
             fs=float(header["srate"])
             n=int(header["pnts"])
-            # Diagnostic metadata only, never raw samples or rating values.
             geometry={"sampling_hz":fs,"channels":int(header["nbchan"]),"trials":int(header["trials"]),
-                      "points":n,"fdt_bytes":paths["fdt"].stat().st_size,
-                      "channel_layout":[{"label":str(c.get("labels","")),"type":str(c.get("type",""))} for c in items(header["chanlocs"])],
-                      "event_types":sorted({str(e.get("type","")) for e in items(header["event"])})[:20]}
-            print(json.dumps({"source_geometry":geometry}),flush=True)
-            if fs!=250 or int(header["nbchan"]) not in (131,132) or int(header["trials"])!=1:
-                raise ValueError("unexpected continuous EEGLAB geometry; see source_geometry above")
-            if paths["fdt"].stat().st_size!=int(header["nbchan"])*n*4:
-                raise ValueError("FDT length does not match float32 continuous EEG")
-            eeg,per,names=channel_layout(header)
+                      "points":n,"fdt_bytes":paths["fdt"].stat().st_size}
+            item["geometry"]=geometry
+            try:
+                if fs!=250 or int(header["nbchan"]) not in (131,132) or int(header["trials"])!=1:
+                    raise ValueError("unexpected continuous EEGLAB geometry")
+                if paths["fdt"].stat().st_size!=int(header["nbchan"])*n*4:
+                    raise ValueError("FDT length does not match float32 continuous EEG")
+                eeg,per,names=channel_layout(header)
+                if channel_names is not None and names!=channel_names:
+                    raise ValueError("channel order differs across recordings")
+                offsets,ratings=trial_alignment(read_tsv(paths["events"]),read_tsv(paths["beh"]),items(header["event"]),fs,n)
+            except ValueError as exc:
+                if not allow_exclusions:raise
+                item.update(status="excluded",reason=str(exc))
+                sources.append(item)
+                print(f"Excluded {sub}: {exc}",flush=True)
+                continue
             if channel_names is None:channel_names=names
-            if names!=channel_names:raise ValueError("channel order differs across recordings")
-            offsets,ratings=trial_alignment(read_tsv(paths["events"]),read_tsv(paths["beh"]),items(header["event"]),fs,n)
             data=np.memmap(paths["fdt"],dtype="<f4",mode="r",shape=(int(header["nbchan"]),n),order="F")
             for offset,rating in zip(offsets,ratings):
                 segment=data[eeg+per,offset:offset+int(18*fs)]
                 X.append(features(segment,fs));Y.append(rating);G.append(sub)
             del data
-            sources.append({"participant":sub,"trials":len(ratings),"files":hashes,"recorded_channels":int(header["nbchan"]),"excluded_channels":[c["label"] for c in geometry["channel_layout"] if c["label"] not in names]})
+            item.update(status="included",trials=len(ratings),excluded_channels=[
+                str(c.get("labels","")) for c in items(header["chanlocs"]) if str(c.get("labels","")) not in names])
+            sources.append(item)
             print(f"Verified alignment and extracted {sub}: {len(ratings)} trials",flush=True)
     return np.asarray(X),np.asarray(Y),np.asarray(G),sources,channel_names
 
@@ -164,19 +205,20 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--preflight",action="store_true")
+    parser.add_argument("--metadata-checkout",type=Path,required=True)
     args=parser.parse_args()
     start=perf_counter()
     with tempfile.TemporaryDirectory() as tmp:
-        X,y,g,sources,names=collect(tmp,SUBJECTS[:1] if args.preflight else SUBJECTS)
+        X,y,g,sources,names=collect(tmp,args.metadata_checkout,SUBJECTS[:1] if args.preflight else SUBJECTS,allow_exclusions=not args.preflight)
     if args.preflight:
         result={"evidence":"source_preflight_only","participants":len(set(g)),"trials":len(g),
                 "feature_count":X.shape[1],"channels":names}
     else:
-        if len(set(g))!=len(SUBJECTS):
-            raise ValueError("incomplete independent cohort")
+        if len(sources)!=len(SUBJECTS) or len(set(g))<20:
+            raise ValueError("incomplete source inventory or fewer than 20 valid participants")
         result=evaluate(X,y,g,128,3,5.)
         result.update(evidence="independent_cohort_algorithm_evaluation",participants=len(set(g)),trials=len(g),
-                      feature_count=X.shape[1],channels=names)
+                      feature_count=X.shape[1],channels=names,expected_recordings=len(SUBJECTS),excluded_recordings=sum(s["status"]=="excluded" for s in sources))
     result.update(dataset_doi=DOI,metadata_commit=RELEASE,sources=sources,
                   elapsed_seconds=perf_counter()-start)
     args.output.mkdir(parents=True,exist_ok=False)

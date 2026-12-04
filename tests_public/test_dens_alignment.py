@@ -5,7 +5,9 @@ from neurofusion.dens_v2 import trial_alignment,channel_layout
 class AlignmentTests(unittest.TestCase):
     def fixture(self):
         return ([{"trial_type":"stm","label":"neutral_1_1","onset":"1001"},
-                 {"trial_type":"stm","label":"12_2","onset":"6001"}],
+                 {"trial_type":"vlnc","label":"Valence","onset":"5600"},
+                 {"trial_type":"stm","label":"12_2","onset":"6001"},
+                 {"trial_type":"vlnc","label":"Valence","onset":"10600"}],
                 [{"stimuliName":"neutral_1.mp4","valence":"5","arousal":"6"},
                  {"stimuliName":"12.m4v","valence":"1","arousal":"9"}],
                 [{"type":"stm","latency":1001.1},{"type":"stm","latency":6001.0}])
@@ -31,3 +33,9 @@ class AlignmentTests(unittest.TestCase):
         self.assertEqual(len(e),128)
         self.assertEqual(p,[129,130,131])
         self.assertNotIn("E129",n)
+
+    def test_rating_window_overlap_refused(self):
+        e,b,h=self.fixture()
+        e[1]["onset"]="4000"
+        with self.assertRaisesRegex(ValueError,"rating onset"):
+            trial_alignment(e,b,h,250,12000)
