@@ -32,3 +32,6 @@ All proposed hypotheses are untested; no performance or novelty claim is establi
 
 ## Full statistical experiment
 [Prospective analysis plan and local runner](docs/statistical-analysis.md). The full empirical experiment remains pending authorized DEAP access; CI synthetic fixtures are not empirical evidence.
+
+## Publication package (working draft; blocked)
+[Manuscript](manuscript/article.md) · [Related-work audit](manuscript/related-work.md) · [Supplementary draft](manuscript/supplementary.md) · [Readiness checklist](manuscript/readiness.md). No empirical findings are claimed. Run `python -m neurofusion.publication --experiment artifacts/full-v1` after authorized data execution for an integrity check only.
