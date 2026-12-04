@@ -1,0 +1,106 @@
+[
+  {
+    "experiment": "pilot",
+    "artifact_id": 15872656516,
+    "sha256": "91aeae671e5f4c08c9aa396fdfaad281dd71f517849386541559e258309c0571",
+    "workflow_run": 47393923093,
+    "parts": [
+      [
+        "primary",
+        408
+      ],
+      [
+        "midpoint_excluded",
+        408
+      ]
+    ]
+  },
+  {
+    "experiment": "v2",
+    "artifact_id": 15869824212,
+    "sha256": "5361124c2de0798d60173842c0c1a5f30d831765598750954d2bf0362cd8f382",
+    "workflow_run": 47394615586,
+    "parts": [
+      [
+        "",
+        544
+      ]
+    ]
+  },
+  {
+    "experiment": "v3",
+    "artifact_id": 15874270728,
+    "sha256": "d1aab0850d3652396d96ed3098a29de47a4207b67e9cf93dcbc4022ba2b8f713",
+    "workflow_run": 47396176532,
+    "parts": [
+      [
+        "",
+        308
+      ]
+    ]
+  },
+  {
+    "experiment": "case",
+    "artifact_id": 15873378702,
+    "sha256": "5eed1572cbfe7d2b664428cb1ebd534a695b395163fa7adabb1088ed6b0a0c0e",
+    "workflow_run": 47398234399,
+    "parts": [
+      [
+        "",
+        308
+      ],
+      [
+        "unseen_video",
+        308
+      ]
+    ]
+  },
+  {
+    "experiment": "expanded",
+    "artifact_id": 15876313616,
+    "sha256": "5ce6ebed933f622e60d7d7162b65ba25763ee8ddd24c5f13995451262ce963f5",
+    "workflow_run": 47400145180,
+    "parts": [
+      [
+        "subject_disjoint",
+        308
+      ],
+      [
+        "subject_and_run_disjoint",
+        308
+      ]
+    ]
+  },
+  {
+    "experiment": "representation",
+    "artifact_id": 15888385592,
+    "sha256": "45693651c10dc6ae1392a7ac3416902272bc7d648d230ebbc52bd9256cc9db05",
+    "workflow_run": 47419095874,
+    "parts": [
+      [
+        "subject_disjoint",
+        18
+      ],
+      [
+        "subject_and_run_disjoint",
+        18
+      ]
+    ]
+  },
+  {
+    "experiment": "selected",
+    "artifact_id": 15886916396,
+    "sha256": "d6466bd11632351e821cebf300a69e47b2ad4a5fd544a5e14b911988c0465d5b",
+    "workflow_run": 47419567786,
+    "parts": [
+      [
+        "subject_disjoint",
+        264
+      ],
+      [
+        "subject_and_run_disjoint",
+        264
+      ]
+    ]
+  }
+]

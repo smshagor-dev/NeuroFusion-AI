@@ -1,0 +1,80 @@
+% Verified empirical result fragment. Do not include in the DEAP-only draft
+% until cohort and methods sections are rewritten and independent EEG work resolved.
+\section{Results}
+\subsection{Cohort coverage and predictive discrimination}
+The expanded BCMI analysis comprised 1674 trials from 93 recordings of 19
+participants. One of the nominal recordings was unavailable and another was
+excluded because the event file did not provide unique valid trial onsets.
+The CASE analysis comprised 240 synchronized windows from 30 participants.
+CASE comprised peripheral physiological measurements rather than EEG and
+therefore provides a complementary, not modality-equivalent, replication.
+
+\begin{table}[htbp]
+\centering
+\caption{Clean-input balanced accuracy and Brier score in the expanded BCMI
+subject-disjoint representation and calibration experiments. Higher balanced
+accuracy and lower Brier scores are desirable. Nested selection and calibration
+use the same participant cohort, not an independent replication.}
+\label{tab:verified-discrimination}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Valence} & \multicolumn{2}{c}{Arousal}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & BA & Brier & BA & Brier\\
+\midrule
+Prevalence & .4681 & .2516 & .5000 & .2471\\
+Spectral linear & .4783 & .2556 & .5016 & .2512\\
+Covariance linear & .5357 & .2576 & .4768 & .2680\\
+Temporal linear & .4821 & .2594 & .5014 & .2545\\
+Combined linear & .5354 & .2608 & .4818 & .2730\\
+Nested selected & .4821 & .2521 & .5083 & .2478\\
+Nested calibrated & .4984 & .2493 & .5102 & .2433\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The clean representation comparison yielded no statistically significant
+paired contrast after Holm adjustment within either protocol (40 contrasts in
+total). In the subsequent channel-loss analysis, the combined linear
+representation increased arousal Brier error relative to the spectral linear
+control under dropout in both the subject-disjoint and crossed subject/run-index
+protocols (mean improvement of $-0.01876$ and $-0.01668$, respectively;
+adjusted exact sign-flip $p=0.00555$ and $p=0.00629$).
+No calibrated nested-selection contrast against the prevalence control
+established superiority after multiplicity adjustment. Clean-input coverage for
+the calibrated subject-disjoint valence and arousal predictors was 83.69\%
+and 53.58\%, respectively, despite an 80\% calibration-set target.
+
+\subsection{Reliability weighting and limits of replication}
+\begin{table}[htbp]
+\centering
+\caption{Participant-averaged Brier improvement of original reliability
+weighting relative to equal fusion, averaged over channel-dropout conditions.
+Intervals are reported marginal bootstrap intervals, not simultaneous
+intervals. Each protocol uses its own multiplicity family.}
+\label{tab:verified-robustness}
+\begin{tabular}{llrr}
+\toprule
+Cohort and protocol & Endpoint & Improvement & Holm $p$\\
+\midrule
+BCMI subject & Valence & .008279 & .0010\\
+BCMI subject & Arousal & .006534 & .0010\\
+BCMI subject + run & Valence & .007752 & .0010\\
+BCMI subject + run & Arousal & .005579 & .0010\\
+CASE subject & Valence & $-.000490$ & 1.0000\\
+CASE subject & Arousal & $-.002179$ & .4734\\
+CASE subject + video & Valence & $-.000516$ & 1.0000\\
+CASE subject + video & Arousal & $-.003104$ & .0990\\
+\bottomrule
+\end{tabular}
+\end{table}
+Original reliability weighting reduced dropout Brier error relative to
+equal, availability-only, and global-reliability weighting in BCMI. This
+advantage did not generalize to the independent peripheral-only CASE cohort.
+The augmented weighting variants did not consistently outperform the equally
+augmented controls or fitting prevalence under dropout. These results delimit
+the applicability of availability-conditioned weighting rather than establishing
+a generally superior affect-recognition model. All comparisons are exploratory
+and conditional on predictions from the specified participant-disjoint folds.
+Repeated assessments of the BCMI cohort cannot be treated as independent
+confirmations.
