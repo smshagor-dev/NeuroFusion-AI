@@ -1,0 +1,130 @@
+% Empirical results for the BCMI/CASE working article.
+\section{Results}
+\subsection{Cohort coverage and predictive discrimination}
+The expanded BCMI analysis comprised 1674 trials from 93 recordings of 19
+participants. One of the nominal recordings was unavailable and another was
+excluded because the event file did not provide unique valid trial onsets.
+The CASE analysis comprised 240 synchronized windows from 30 participants.
+CASE comprised peripheral physiological measurements rather than EEG and
+therefore provides a complementary, not modality-equivalent, replication.
+
+\begin{table}[!t]
+\centering
+\caption{Clean-input balanced accuracy and Brier score in the expanded BCMI
+subject-disjoint representation and calibration experiments. Higher balanced
+accuracy and lower Brier scores are desirable. Nested selection and calibration
+use the same participant cohort, not an independent replication.}
+\label{tab:verified-discrimination}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Valence} & \multicolumn{2}{c}{Arousal}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & BA & Brier & BA & Brier\\
+\midrule
+Prevalence & .4681 & .2516 & .5000 & .2471\\
+Spectral linear & .4783 & .2556 & .5016 & .2512\\
+Covariance linear & .5357 & .2576 & .4768 & .2680\\
+Temporal linear & .4821 & .2594 & .5014 & .2545\\
+Combined linear & .5354 & .2608 & .4818 & .2730\\
+Nested selected & .4821 & .2521 & .5083 & .2478\\
+Nested calibrated & .4984 & .2493 & .5102 & .2433\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The clean representation comparison yielded no statistically significant
+paired contrast after Holm adjustment within either protocol (40 contrasts in
+total). In the subsequent channel-loss analysis, the combined linear
+representation increased arousal Brier error relative to the spectral linear
+control under dropout in both the subject-disjoint and crossed subject/run-index
+protocols (mean improvement of $-0.01876$ and $-0.01668$, respectively;
+adjusted exact sign-flip $p=0.00555$ and $p=0.00629$).
+No calibrated nested-selection contrast against the prevalence control
+established superiority after multiplicity adjustment. Clean-input coverage for
+the calibrated subject-disjoint valence and arousal predictors was 83.69\%
+and 53.58\%, respectively, despite an 80\% calibration-set target.
+
+\subsection{Reliability weighting and limits of replication}
+\begin{table}[!t]
+\centering
+\caption{Participant-averaged Brier improvement of original reliability
+weighting relative to equal fusion, averaged over channel-dropout conditions.
+Each protocol uses its own multiplicity family.}
+\label{tab:verified-robustness}
+\resizebox{\columnwidth}{!}{\begin{tabular}{llrr}
+\toprule
+Cohort and protocol & Endpoint & Improvement & Holm $p$\\
+\midrule
+BCMI subject & Valence & .008279 & .0010\\
+BCMI subject & Arousal & .006534 & .0010\\
+BCMI subject + run & Valence & .007752 & .0010\\
+BCMI subject + run & Arousal & .005579 & .0010\\
+CASE subject & Valence & $-.000490$ & 1.0000\\
+CASE subject & Arousal & $-.002179$ & .4734\\
+CASE subject + video & Valence & $-.000516$ & 1.0000\\
+CASE subject + video & Arousal & $-.003104$ & .0990\\
+\bottomrule
+\end{tabular}}
+\end{table}
+Original reliability weighting reduced dropout Brier error relative to
+equal, availability-only, and global-reliability weighting in BCMI. This
+advantage did not generalize to the independent peripheral-only CASE cohort.
+The augmented weighting variants did not consistently outperform the equally
+augmented controls or fitting prevalence under dropout. These results delimit
+the applicability of availability-conditioned weighting rather than establishing
+a generally superior affect-recognition model. All comparisons are exploratory
+and conditional on predictions from the specified participant-disjoint folds.
+Repeated assessments of the BCMI cohort cannot be treated as independent
+confirmations.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=4.5cm,ybar,bar width=6pt,
+ylabel={Brier improvement},symbolic x coords={BCMI-S,BCMI-SR,CASE-S,CASE-SV},
+xtick=data,xticklabel style={font=\scriptsize},tick label style={font=\scriptsize},
+legend style={font=\scriptsize,at={(0.5,1.02)},anchor=south,legend columns=2},
+ymin=-0.0045,ymax=0.0105,scaled y ticks=false,
+yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=3}]
+\addplot coordinates {(BCMI-S,0.008279) (BCMI-SR,0.007752) (CASE-S,-0.000490) (CASE-SV,-0.000516)};
+\addplot coordinates {(BCMI-S,0.006534) (BCMI-SR,0.005579) (CASE-S,-0.002179) (CASE-SV,-0.003104)};
+\legend{Valence,Arousal}
+\end{axis}
+\end{tikzpicture}
+\caption{Observed participant-averaged Brier improvement over equal fusion under dropout, using the values in Table~\ref{tab:verified-robustness}. S: held-out subject; SR: subject and run index; SV: subject and video. Positive values favor RAMF. Bars are point estimates, not confidence intervals.}
+\label{fig:dropout}
+\end{figure}
+\subsection{Independent EEG-only stimulus-category stress test}
+The independent EmoEEG-MC experiment completed 440 metric cells and sixteen paired contrasts from 1944 trials of 54 participants. Table~\ref{tab:emo-clean} reports all clean comparisons against prevalence and equal fusion. The three cohorts contain 103 participants in total; 3904 metric cells and 166 contrast rows are repeated experimental results, not independent samples.
+
+\begin{table}[!t]\centering\small
+\caption{Clean-input assigned stimulus-category evaluation. BA denotes balanced accuracy. The prevalence Brier score is 0.25 in all four protocols.}
+\label{tab:emo-clean}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrr}
+\toprule
+Protocol & Equal BA & Equal Brier & RAMF BA & RAMF Brier\\
+\midrule
+Imagery to imagery & .5288 & .2678 & .5298 & .2677\\
+Video to video & .4877 & .2754 & .4856 & .2753\\
+Imagery to video & .5165 & .2707 & .5185 & .2709\\
+Video to imagery & .4671 & .2758 & .4681 & .2758\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[!t]\centering\small
+\caption{Participant-averaged dropout Brier improvement relative to equal fusion and prevalence. Positive values favor RAMF. Holm adjustment is within each four-contrast protocol family.}
+\label{tab:emo-contrast}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrr}
+\toprule
+Protocol & Equal difference & Holm $p$ & Prevalence difference & Holm $p$\\
+\midrule
+Imagery to imagery & .004420 & .0004 & -.026027 & .0004\\
+Video to video & .002388 & .0543 & -.031462 & .0004\\
+Imagery to video & .002966 & .0132 & -.029116 & .0004\\
+Video to imagery & .003752 & .0024 & -.034394 & .0004\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+RAMF was worse than prevalence in all four dropout comparisons, with Holm-adjusted $p=0.0004$ in each. Three comparisons against equal fusion were positive and significant; video-to-video was not significant. Against availability-only weighting, three effects were nonsignificant and imagery-to-video showed a small significant negative effect ($-0.0000964$, adjusted $p=0.0148$). Thus the incremental contribution of the learned reliability term is not established, even though weighting can reduce error relative to equal fusion. The independent analysis is not multimodal self-report validation.

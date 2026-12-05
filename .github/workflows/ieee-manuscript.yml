@@ -1,0 +1,29 @@
+name: Build IEEE working manuscript
+on:
+  push:
+    branches: ['research/neurofusion-development']
+    paths:
+      - 'manuscript/ieee/**'
+      - '.github/workflows/ieee-manuscript.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  article:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends texlive-latex-extra texlive-publishers texlive-pictures latexmk
+      - run: latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+        working-directory: manuscript/ieee
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ieee-working-manuscript
+          path: |
+            manuscript/ieee/main.pdf
+            manuscript/ieee/main.tex
+            manuscript/ieee/results_verified.tex
+            manuscript/ieee/README.md
+          if-no-files-found: error
+          retention-days: 30
