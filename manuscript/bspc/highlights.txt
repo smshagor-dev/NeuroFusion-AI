@@ -1,0 +1,4 @@
+Reliability weighting reduced dropout Brier error in BCMI.
+CASE did not replicate this robustness advantage.
+EEG-only stimulus tests improved relative fusion but not prevalence.
+Nested calibration did not establish superior discrimination.

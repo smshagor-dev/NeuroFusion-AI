@@ -1,0 +1,33 @@
+name: Physiological feature empirical ablation
+on:
+  push:
+    branches: ['research/neurofusion-development']
+    paths:
+      - 'neurofusion/physiology.py'
+      - 'neurofusion/bcmi_v3.py'
+      - '.github/workflows/physiology-v3.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bcmi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-public-data.txt
+      - run: python -m unittest discover -s tests -p test_physiology.py -v
+      - run: python -m neurofusion.bcmi_v3 --output artifacts/bcmi-v3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bcmi-v3-aggregate
+          path: artifacts/bcmi-v3/aggregate.json
+          if-no-files-found: error
+          retention-days: 30

@@ -47,6 +47,12 @@ def audit(directory):
         files = manifest["files"]
         if not isinstance(files, dict) or not REQUIRED.issubset(files):
             raise ValueError("missing required experiment artifacts")
+        # Validate every manifest path before opening any artifact.
+        for name in files:
+            if (not isinstance(name, str) or not name
+                or any(part in ("", ".", "..") for part in name.split("/"))
+                or "\\" in name or ":" in name):
+                raise ValueError("unsafe artifact path")
         for name, expected in files.items():
             relative = PurePosixPath(name)
             if relative.is_absolute() or ".." in relative.parts or "\\" in name:

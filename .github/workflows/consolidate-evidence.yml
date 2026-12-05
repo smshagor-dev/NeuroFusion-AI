@@ -1,0 +1,35 @@
+name: Consolidate verified empirical evidence
+on:
+  push:
+    branches: ['research/neurofusion-development']
+    paths:
+      - 'neurofusion/consolidate_evidence.py'
+      - 'manuscript/evidence/archive-sources.json'
+      - '.github/workflows/consolidate-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch immutable aggregate archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts/input
+          for id in $(python -c 'import json;print(" ".join(str(s["artifact_id"]) for s in json.load(open("manuscript/evidence/archive-sources.json"))))'); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "artifacts/input/github-actions-artifact-$id.zip"
+          done
+      - run: python -m neurofusion.consolidate_evidence --input artifacts/input --output artifacts/consolidated
+      - uses: actions/upload-artifact@v4
+        with:
+          name: consolidated-empirical-tables
+          path: artifacts/consolidated/
+          if-no-files-found: error
+          retention-days: 30

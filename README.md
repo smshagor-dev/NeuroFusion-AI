@@ -34,3 +34,6 @@ All proposed hypotheses are untested; no performance or novelty claim is establi
 
 ## Publication package (working draft; blocked)
 [Manuscript](manuscript/article.md) · [Related-work audit](manuscript/related-work.md) · [Supplementary draft](manuscript/supplementary.md) · [Readiness checklist](manuscript/readiness.md). No empirical findings are claimed. Run `python -m neurofusion.publication --experiment artifacts/full-v1` after authorized data execution for an integrity check only.
+
+### Target journal
+Biomedical Signal Processing and Control (Elsevier), Full Paper, subscription route. [Journal-formatted working LaTeX manuscript](manuscript/bspc/main.tex) and [format/build instructions](manuscript/bspc/README.md). Empirical results remain pending.

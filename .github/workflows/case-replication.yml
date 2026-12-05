@@ -1,0 +1,31 @@
+name: Independent CASE peripheral replication
+on:
+  push:
+    branches: ['research/neurofusion-development']
+    paths:
+      - 'neurofusion/case_replication.py'
+      - '.github/workflows/case-replication.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  case:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-research.txt
+      - run: python -m neurofusion.case_replication --output artifacts/case-replication
+      - uses: actions/upload-artifact@v4
+        with:
+          name: case-replication-aggregate
+          path: artifacts/case-replication/aggregate.json
+          if-no-files-found: error
+          retention-days: 30

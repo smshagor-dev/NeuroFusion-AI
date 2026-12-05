@@ -1,0 +1,2 @@
+-r requirements-research.txt
+pyedflib==0.1.40

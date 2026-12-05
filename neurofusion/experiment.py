@@ -43,6 +43,7 @@ def run(features,splits,output,seed=42):
     for module in ("baselines","fusion","uncertainty","robustness"):
         invoke(module,[*common,"--output",output/module,"--seed",seed],module)
     invoke("statistics",[*common,"--robustness",output/"robustness","--output",output/"statistics"],"statistics")
+    invoke("sensitivity",[*common,"--robustness",output/"robustness","--output",output/"sensitivity"],"sensitivity")
     invoke("figures",["--statistics",output/"statistics","--output",output/"figures"],"figures")
     benchmarks={}
     for task in ("valence","arousal"):

@@ -1,5 +1,5 @@
 # Publication readiness — BLOCKED
-Target: Scientific Reports original research Article. See https://www.nature.com/srep/author-instructions/submission-guidelines and https://www.nature.com/srep/journal-policies/editorial-policies. Format is provisional; final authors must review current policy.
+Target: Biomedical Signal Processing and Control (Elsevier), Full Paper via subscription route. See https://www.sciencedirect.com/journal/biomedical-signal-processing-and-control/publish/guide-for-authors and the working elsarticle source in bspc/main.tex. Direct journal guide access was unavailable; confirm all journal-specific requirements before submission.
 
 - [x] Working methods manuscript, references and evidence boundaries.
 - [x] Prospective analysis plan and engineering pipeline.

@@ -1,0 +1,38 @@
+name: Independent EEG-only stimulus-category stress test
+on:
+  push:
+    branches: ['research/neurofusion-development']
+    paths:
+      - 'neurofusion/emo_eeg_stimulus.py'
+      - '.github/workflows/emo-eeg-stimulus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenNeuroDatasets/ds005540
+          ref: 83b5b7f28dea9964a5389509548219a27b755cc4
+          path: .source-metadata
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-research.txt
+      - run: python -m unittest discover -s tests -p test_emo_stimulus.py -v
+      - run: python -m neurofusion.emo_eeg_stimulus --checkout .source-metadata --output artifacts/emo-eeg-stimulus
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emo-eeg-stimulus-aggregate
+          path: artifacts/emo-eeg-stimulus/aggregate.json
+          if-no-files-found: error
+          retention-days: 30
